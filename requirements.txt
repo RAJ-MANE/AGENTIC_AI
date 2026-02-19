@@ -1,0 +1,12 @@
+langchain
+langgraph
+crewai
+crewai-tools
+praw
+beautifulsoup4
+requests
+python-dotenv
+openai
+langchain-ollama
+duckduckgo-search
+langchain-openai
