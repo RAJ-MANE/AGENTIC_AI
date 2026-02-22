@@ -32,6 +32,10 @@ OLLAMA_MODEL='llama3.2'
 
 # Tools & Search (Required for real data)
 SERPER_API_KEY='your_serper_key_here' # Or other search keys if configured
+
+# SMTP Configuration (For real email delivery)
+SMTP_EMAIL='your-email@gmail.com'
+SMTP_PASSWORD='your-app-password'
 ```
 > [!NOTE] 
 > If you don't have search API keys, the tools will fall back to simulation mode and generate high-quality mock data automatically.
@@ -57,7 +61,18 @@ This report includes:
 - **Outreach Campaigns**: 5 personalized cold email drafts.
 - **Clean Logs**: Full execution logs with system noise removed.
 
+## 6. Sending Emails (NEW)
+Once the demo has generated a report, you can deliver the drafted emails:
+1. Update your `.env` with `SMTP_EMAIL` and `SMTP_PASSWORD`.
+2. Run the sender script:
+```bash
+python -m src.send_emails demo_report_AI_in_Healthcare.md
+```
+> [!TIP]
+> **Gmail Users**: Use a [Gmail App Password](https://support.google.com/accounts/answer/185833) (not your regular account password).
+
 ## Troubleshooting
+- **SMTP Error**: Ensure you've allowed SMTP access in your email provider and are using the correct ports.
 - **Ollama Connection**: Ensure Ollama is running (`ollama serve`).
 - **Missing Modules**: Run `pip install -r requirements.txt` again.
 - **Slow Generation**: Local LLMs depend on your hardware (CPU/GPU).

@@ -10,3 +10,5 @@ openai
 langchain-ollama
 duckduckgo-search
 langchain-openai
+flask
+openpyxl

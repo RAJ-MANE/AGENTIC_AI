@@ -29,7 +29,7 @@ class OutreachCrew:
             
             STRICT FORMAT:
             ---
-            To: [Name]
+            To: [Name] <[Email]>
             Subject: [Subject Line]
             
             [3 paragraphs of simulated content]

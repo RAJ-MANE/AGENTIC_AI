@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LeadForge — AI Lead Generation Dashboard</title>
+    <meta name="description" content="AI-powered lead generation and management dashboard for marketing teams">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+
+<body>
+
+    <!-- ═══════════════════════════════════════════ -->
+    <!-- HEADER -->
+    <!-- ═══════════════════════════════════════════ -->
+    <header class="app-header">
+        <div class="header-left">
+            <div class="logo">
+                <span class="logo-icon">⚡</span>
+                <h1>LeadForge</h1>
+            </div>
+            <span class="tagline">AI-Powered Lead Intelligence</span>
+        </div>
+        <div class="header-right">
+            <div class="lead-count-badge" id="leadCountBadge">
+                <span class="badge-number" id="totalLeadCount">0</span>
+                <span class="badge-label">Total Leads</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- ═══════════════════════════════════════════ -->
+    <!-- MAIN CONTENT -->
+    <!-- ═══════════════════════════════════════════ -->
+    <main class="dashboard">
+
+        <!-- ── TOP CONTROLS ROW ── -->
+        <section class="controls-row">
+
+            <!-- AI Search Panel -->
+            <div class="card glass search-card">
+                <div class="card-header">
+                    <h2>🔍 AI Lead Search</h2>
+                    <span class="card-badge">Powered by AI</span>
+                </div>
+                <div class="search-form">
+                    <div class="input-group">
+                        <label for="searchTopic">Industry / Topic</label>
+                        <input type="text" id="searchTopic" placeholder="e.g. AI in Healthcare, FinTech Startups..."
+                            autocomplete="off">
+                    </div>
+                    <div class="input-group">
+                        <label for="searchCountry">Country</label>
+                        <select id="searchCountry">
+                            <option value="all">All Countries</option>
+                            <option value="United States">United States</option>
+                            <option value="United Kingdom">United Kingdom</option>
+                            <option value="India">India</option>
+                            <option value="Germany">Germany</option>
+                            <option value="Canada">Canada</option>
+                            <option value="Australia">Australia</option>
+                            <option value="France">France</option>
+                            <option value="Singapore">Singapore</option>
+                            <option value="UAE">UAE</option>
+                            <option value="Japan">Japan</option>
+                            <option value="Brazil">Brazil</option>
+                            <option value="Netherlands">Netherlands</option>
+                            <option value="Israel">Israel</option>
+                            <option value="South Korea">South Korea</option>
+                            <option value="Sweden">Sweden</option>
+                        </select>
+                    </div>
+                    <button class="btn btn-primary btn-glow" id="btnSearch" onclick="searchLeads()">
+                        <span class="btn-icon">🚀</span>
+                        Generate Leads
+                    </button>
+                </div>
+            </div>
+
+            <!-- Quick Actions Panel -->
+            <div class="card glass actions-card">
+                <div class="card-header">
+                    <h2>⚡ Quick Actions</h2>
+                </div>
+                <div class="actions-grid">
+                    <button class="btn btn-secondary" onclick="openAddLeadModal()">
+                        <span class="btn-icon">➕</span>
+                        Add Lead
+                    </button>
+                    <button class="btn btn-secondary" onclick="openImportModal()">
+                        <span class="btn-icon">📥</span>
+                        Import CSV
+                    </button>
+                    <button class="btn btn-accent" onclick="exportCSV()">
+                        <span class="btn-icon">📤</span>
+                        Export CSV
+                    </button>
+                    <button class="btn btn-ghost" onclick="refreshLeads()">
+                        <span class="btn-icon">🔄</span>
+                        Refresh
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ── FILTER BAR ── -->
+        <section class="filter-bar glass">
+            <div class="filter-left">
+                <h3>📋 Lead Database</h3>
+            </div>
+            <div class="filter-right">
+                <div class="input-group-inline">
+                    <label for="filterCountry">Filter Country:</label>
+                    <select id="filterCountry" onchange="applyFilters()">
+                        <option value="all">All Countries</option>
+                    </select>
+                </div>
+                <div class="input-group-inline">
+                    <label for="filterSearch">Search:</label>
+                    <input type="text" id="filterSearch" placeholder="Filter by name, company..."
+                        oninput="applyFilters()">
+                </div>
+            </div>
+        </section>
+
+        <!-- ── OUTREACH ACTION BAR ── -->
+        <section class="outreach-bar glass" id="outreachBar" style="display:none">
+            <div class="outreach-bar-left">
+                <span class="outreach-count">📧 <strong id="selectedCount">0</strong> leads selected</span>
+            </div>
+            <div class="outreach-bar-right">
+                <button class="btn btn-primary btn-glow" onclick="draftEmails()">
+                    <span class="btn-icon">✍️</span>
+                    Draft Outreach Emails (AI)
+                </button>
+                <button class="btn btn-ghost" onclick="clearSelection()">
+                    Clear Selection
+                </button>
+            </div>
+        </section>
+
+        <!-- ── LEADS TABLE ── -->
+        <section class="card glass table-card">
+            <div class="table-wrapper">
+                <table id="leadsTable">
+                    <thead>
+                        <tr>
+                            <th style="width:40px"><input type="checkbox" id="selectAll"
+                                    onchange="toggleSelectAll(this)"></th>
+                            <th onclick="sortTable('Name')">Name <span class="sort-icon">↕</span></th>
+                            <th onclick="sortTable('Email')">Email <span class="sort-icon">↕</span></th>
+                            <th onclick="sortTable('Phone')">Phone <span class="sort-icon">↕</span></th>
+                            <th onclick="sortTable('Company')">Company <span class="sort-icon">↕</span></th>
+                            <th onclick="sortTable('Title')">Title <span class="sort-icon">↕</span></th>
+                            <th onclick="sortTable('Country')">Country <span class="sort-icon">↕</span></th>
+                            <th onclick="sortTable('Source')">Source <span class="sort-icon">↕</span></th>
+                            <th onclick="sortTable('Added Date')">Added <span class="sort-icon">↕</span></th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="leadsTableBody">
+                        <!-- Dynamic rows -->
+                    </tbody>
+                </table>
+            </div>
+            <div class="table-empty" id="tableEmpty">
+                <div class="empty-icon">📭</div>
+                <h3>No leads yet</h3>
+                <p>Use AI Search to generate leads, import a CSV, or add leads manually.</p>
+            </div>
+        </section>
+    </main>
+
+    <!-- ═══════════════════════════════════════════ -->
+    <!-- ADD LEAD MODAL -->
+    <!-- ═══════════════════════════════════════════ -->
+    <div class="modal-overlay" id="addLeadModal">
+        <div class="modal glass">
+            <div class="modal-header">
+                <h2>➕ Add New Lead</h2>
+                <button class="btn-close" onclick="closeModal('addLeadModal')">&times;</button>
+            </div>
+            <form id="addLeadForm" onsubmit="submitAddLead(event)">
+                <div class="form-grid">
+                    <div class="input-group">
+                        <label for="addName">Full Name *</label>
+                        <input type="text" id="addName" required placeholder="John Doe">
+                    </div>
+                    <div class="input-group">
+                        <label for="addEmail">Email</label>
+                        <input type="email" id="addEmail" placeholder="john@company.com">
+                    </div>
+                    <div class="input-group">
+                        <label for="addPhone">Phone</label>
+                        <input type="text" id="addPhone" placeholder="+1 234 567 8900">
+                    </div>
+                    <div class="input-group">
+                        <label for="addCompany">Company *</label>
+                        <input type="text" id="addCompany" required placeholder="Acme Corp">
+                    </div>
+                    <div class="input-group">
+                        <label for="addTitle">Job Title</label>
+                        <input type="text" id="addTitle" placeholder="CEO, CTO, VP Sales...">
+                    </div>
+                    <div class="input-group">
+                        <label for="addCountry">Country</label>
+                        <select id="addCountry">
+                            <option value="">Select Country</option>
+                            <option value="United States">United States</option>
+                            <option value="United Kingdom">United Kingdom</option>
+                            <option value="India">India</option>
+                            <option value="Germany">Germany</option>
+                            <option value="Canada">Canada</option>
+                            <option value="Australia">Australia</option>
+                            <option value="France">France</option>
+                            <option value="Singapore">Singapore</option>
+                            <option value="UAE">UAE</option>
+                            <option value="Japan">Japan</option>
+                            <option value="Brazil">Brazil</option>
+                            <option value="Netherlands">Netherlands</option>
+                            <option value="Israel">Israel</option>
+                            <option value="South Korea">South Korea</option>
+                            <option value="Sweden">Sweden</option>
+                        </select>
+                    </div>
+                    <div class="input-group full-width">
+                        <label for="addNotes">Notes</label>
+                        <textarea id="addNotes" rows="3" placeholder="Any relevant notes..."></textarea>
+                    </div>
+                </div>
+                <div class="modal-actions">
+                    <button type="button" class="btn btn-ghost" onclick="closeModal('addLeadModal')">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Save Lead</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════════ -->
+    <!-- IMPORT CSV MODAL -->
+    <!-- ═══════════════════════════════════════════ -->
+    <div class="modal-overlay" id="importModal">
+        <div class="modal glass">
+            <div class="modal-header">
+                <h2>📥 Import CSV</h2>
+                <button class="btn-close" onclick="closeModal('importModal')">&times;</button>
+            </div>
+            <div class="import-body">
+                <div class="dropzone" id="dropzone" ondragover="handleDragOver(event)"
+                    ondragleave="handleDragLeave(event)" ondrop="handleDrop(event)">
+                    <div class="dropzone-icon">📄</div>
+                    <p>Drag & drop your CSV file here</p>
+                    <span class="dropzone-sub">or</span>
+                    <label class="btn btn-secondary btn-sm" for="csvFileInput">Browse Files</label>
+                    <input type="file" id="csvFileInput" accept=".csv" style="display:none"
+                        onchange="handleFileSelect(event)">
+                    <p class="dropzone-hint">Accepted columns: Name, Email, Phone, Company, Title, Country, Notes</p>
+                </div>
+                <div class="import-status" id="importStatus" style="display:none">
+                    <div class="spinner"></div>
+                    <span id="importStatusText">Importing...</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════════ -->
+    <!-- EMAIL DRAFTS MODAL -->
+    <!-- ═══════════════════════════════════════════ -->
+    <div class="modal-overlay" id="draftsModal">
+        <div class="modal glass modal-wide">
+            <div class="modal-header">
+                <h2>📧 AI-Generated Email Drafts</h2>
+                <button class="btn-close" onclick="closeModal('draftsModal')">&times;</button>
+            </div>
+            <div class="drafts-body" id="draftsBody">
+                <!-- Populated by JS -->
+            </div>
+            <div class="modal-actions">
+                <button class="btn btn-ghost" onclick="closeModal('draftsModal')">Close</button>
+                <button class="btn btn-accent" onclick="sendAllDrafts()">
+                    <span class="btn-icon">📤</span>
+                    Send All Emails
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════════ -->
+    <!-- LOADING OVERLAY -->
+    <!-- ═══════════════════════════════════════════ -->
+    <div class="loading-overlay" id="loadingOverlay">
+        <div class="loading-content glass">
+            <div class="loading-spinner"></div>
+            <h3 id="loadingTitle">🤖 AI is searching for leads...</h3>
+            <p id="loadingText">Scanning company databases and LinkedIn. If rate-limited, the AI agent will generate
+                leads (may take up to 60 seconds).</p>
+        </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════════ -->
+    <!-- TOAST CONTAINER -->
+    <!-- ═══════════════════════════════════════════ -->
+    <div class="toast-container" id="toastContainer"></div>
+
+    <script src="/static/js/app.js"></script>
+</body>
+
+</html>

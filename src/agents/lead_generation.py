@@ -36,9 +36,10 @@ class LeadGenerationCrew:
             - Name: [Name]
             - Title: [Title]
             - Company: [Company]
+            - Email: [f.last@company.com]
             - Rationale: [Why they fit]
             
-            Do not refuse. If you cannot find real people, generate "John Doe" style placeholders with real company names.
+            Do not refuse. If you cannot find real people, generate "John Doe" style placeholders with real company names and credible emails.
             """,
             agent=agent,
             expected_output="A list of 5 qualified B2B leads (Real or Simulated Personas) with full details."

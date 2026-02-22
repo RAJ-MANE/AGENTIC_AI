@@ -5,3 +5,9 @@ __pycache__/
 demo_report_*.md
 logs/
 .DS_Store
+venv/
+.venv/
+*.xlsx
+*.xls
+.gemini/
+node_modules/
