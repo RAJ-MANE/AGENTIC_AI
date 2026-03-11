@@ -5,9 +5,15 @@ Serves the frontend and exposes API endpoints for lead management.
 
 import os
 import sys
+import io
 import json
 import re
 import traceback
+
+# Fix Windows console emoji printing issues globally
+sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
+sys.stderr = io.TextIOWrapper(sys.stderr.buffer, encoding='utf-8')
+
 from flask import Flask, render_template, request, jsonify, Response
 from dotenv import load_dotenv
 
@@ -18,6 +24,7 @@ from leads_db import (
     get_all_leads,
     add_lead,
     delete_lead,
+    update_lead,
     get_leads_as_csv_string,
     import_from_csv_string,
 )
@@ -140,6 +147,44 @@ def api_delete_lead(lead_id):
         return jsonify({"status": "error", "message": "Lead not found"}), 404
     except Exception as e:
         return jsonify({"status": "error", "message": str(e)}), 500
+
+
+# ─────────────────────────────────────────────
+# API: Analytics Tracking
+# ─────────────────────────────────────────────
+
+@app.route("/track/open/<lead_id>")
+def track_open(lead_id):
+    """Tracking pixel endpoint to record email opens."""
+    # Find lead and increment open count
+    leads = get_all_leads()
+    for lead in leads:
+        if str(lead.get("ID")) == lead_id:
+            opens = int(lead.get("Opens") or 0)
+            update_lead(lead_id, {"Opens": opens + 1, "Status": "Opened"})
+            break
+            
+    # Return 1x1 transparent GIF
+    import io
+    from flask import send_file
+    pixel = b'\x47\x49\x46\x38\x39\x61\x01\x00\x01\x00\x80\x00\x00\x00\x00\x00\xff\xff\xff\x21\xf9\x04\x01\x00\x00\x00\x00\x2c\x00\x00\x00\x00\x01\x00\x01\x00\x00\x02\x01\x44\x00\x3b'
+    return send_file(io.BytesIO(pixel), mimetype='image/gif')
+
+@app.route("/track/click/<lead_id>")
+def track_click(lead_id):
+    """Redirect endpoint to record link clicks."""
+    from flask import redirect
+    url = request.args.get("url", "https://example.com")
+    
+    # Find lead and increment click count
+    leads = get_all_leads()
+    for lead in leads:
+        if str(lead.get("ID")) == lead_id:
+            clicks = int(lead.get("Clicks") or 0)
+            update_lead(lead_id, {"Clicks": clicks + 1, "Status": "Clicked"})
+            break
+            
+    return redirect(url)
 
 
 # ─────────────────────────────────────────────
@@ -368,6 +413,17 @@ def api_search_leads():
             if enriched_count > 0:
                 summary_notes.append(f"Hunter.io verified {enriched_count} email(s)")
 
+        # ── AI Lead Scoring ──
+        if generated_leads:
+            from src.agents.evaluation import score_leads
+            criteria = f"{topic} companies and decision makers"
+            if country and country.lower() != "all":
+                criteria += f" in {country}"
+            
+            scores = score_leads(generated_leads, criteria)
+            for lead, score in zip(generated_leads, scores):
+                lead["Score"] = score
+
         # ── Save to Excel ──
         if generated_leads:
             from leads_db import add_leads_bulk
@@ -495,6 +551,13 @@ def api_send_email():
         to_email = data.get("to_email", "").strip()
         subject = data.get("subject", "").strip()
         body = data.get("body", "").strip()
+        lead_id = data.get("lead_id", "").strip()
+        
+        if lead_id:
+            # Inject tracking pixel into HTML body
+            host = request.host_url
+            pixel_url = f"{host}track/open/{lead_id}"
+            body += f'\n<img src="{pixel_url}" width="1" height="1" alt="" style="display:none;"/>'
 
         if not to_email or not subject or not body:
             return jsonify({"status": "error", "message": "to_email, subject, and body are all required"}), 400
@@ -503,6 +566,8 @@ def api_send_email():
 
         success = smtp_client.send_email(to_email, subject, body)
         if success:
+            if lead_id:
+                update_lead(lead_id, {"Status": "Emailed"})
             return jsonify({"status": "ok", "message": f"Email sent to {to_email}"})
         else:
             return jsonify({"status": "error", "message": f"Failed to send email to {to_email}. Check SMTP credentials in .env"}), 500
@@ -533,16 +598,24 @@ def api_send_bulk():
             to_email = email_data.get("to_email", "").strip()
             subject = email_data.get("subject", "").strip()
             body = email_data.get("body", "").strip()
+            lead_id = email_data.get("lead_id", "").strip()
 
             if not to_email or not subject or not body:
                 results.append({"to": to_email, "status": "skipped", "reason": "Missing fields"})
                 failed += 1
                 continue
+                
+            if lead_id:
+                host = request.host_url
+                pixel_url = f"{host}track/open/{lead_id}"
+                body += f'\n<img src="{pixel_url}" width="1" height="1" alt="" style="display:none;"/>'
 
             success = smtp_client.send_email(to_email, subject, body)
             if success:
                 sent += 1
                 results.append({"to": to_email, "status": "sent"})
+                if lead_id:
+                    update_lead(lead_id, {"Status": "Emailed"})
             else:
                 failed += 1
                 results.append({"to": to_email, "status": "failed"})
@@ -563,10 +636,87 @@ def api_send_bulk():
 
 
 # ─────────────────────────────────────────────
+# API: Automated Follow-Ups
+# ─────────────────────────────────────────────
+
+@app.route("/api/trigger-followups", methods=["POST"])
+def api_trigger_followups():
+    """Finds all leads that have been 'Emailed' but haven't replied, and sends a follow-up."""
+    try:
+        leads = get_all_leads()
+        
+        # In a real app, check timestamps (e.g. > 3 days ago). 
+        # For Demo, we'll follow up with anyone who is in "Emailed" or "Opened" state.
+        needs_followup = [l for l in leads if l.get("Status") in ["Emailed", "Opened"]]
+        
+        if not needs_followup:
+            return jsonify({"status": "ok", "message": "No leads require a follow-up at this time.", "count": 0})
+            
+        # Optional: We could use CrewAI again to draft follow-ups.
+        from src.utils.smtp_client import smtp_client
+        import time
+        
+        sent = 0
+        for lead in needs_followup:
+            to_email = lead.get("Email")
+            name = lead.get("Name", "there")
+            lead_id = lead.get("ID")
+            
+            if not to_email:
+                continue
+                
+            subject = "Following up on my previous note"
+            body = f"Hi {name},\n\nHope you're having a great week! I know things get busy, so I'm just bumping this to the top of your inbox.\n\nLet me know if you have any questions.\n\nBest,\nYour AI Agent"
+            
+            # Inject tracking pixel 
+            host = request.host_url
+            pixel_url = f"{host}track/open/{lead_id}"
+            body_html = body.replace("\n", "<br>") + f'<img src="{pixel_url}" width="1" height="1" alt="" style="display:none;"/>'
+            
+            success = smtp_client.send_email(to_email, subject, body_html)
+            if success:
+                sent += 1
+                update_lead(lead_id, {"Status": "Followed Up"})
+            time.sleep(1) # rate limit
+            
+        return jsonify({"status": "ok", "message": f"Successfully sent {sent} automated follow-ups.", "count": sent})
+    except Exception as e:
+        traceback.print_exc()
+        return jsonify({"status": "error", "message": str(e)}), 500
+
+
+# ─────────────────────────────────────────────
+# API: CRM Integrations
+# ─────────────────────────────────────────────
+@app.route("/api/push-to-crm", methods=["POST"])
+def api_push_to_crm():
+    """Mock endpoint to demonstrate pushing selected leads to Salesforce/HubSpot."""
+    try:
+        data = request.get_json()
+        leads = data.get("leads", [])
+        crm = data.get("crm", "HubSpot")
+        
+        if not leads:
+            return jsonify({"status": "error", "message": "No leads provided"}), 400
+            
+        # In real life: requests.post("https://api.hubapi.com/crm/v3/objects/contacts", headers=..., json=...)
+        # Here we just mock success after 1 second
+        import time
+        time.sleep(1) 
+        
+        for lead in leads:
+            update_lead(lead.get("ID"), {"Status": f"In {crm}"})
+            
+        return jsonify({"status": "ok", "message": f"Successfully pushed {len(leads)} leads to {crm}!"})
+    except Exception as e:
+        return jsonify({"status": "error", "message": str(e)}), 500
+
+
+# ─────────────────────────────────────────────
 # Run
 # ─────────────────────────────────────────────
 
 if __name__ == "__main__":
-    print("\n🚀 Lead Generation Dashboard starting...")
+    print("\n Lead Generation Dashboard starting...")
     print("   Open http://localhost:5000 in your browser\n")
     app.run(debug=True, host="0.0.0.0", port=5000)

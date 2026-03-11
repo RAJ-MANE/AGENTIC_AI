@@ -129,6 +129,61 @@ async function deleteLead(id, name) {
     }
 }
 
+async function triggerFollowUps() {
+    if (!confirm("This will send automated follow-up emails to all leads that haven't replied. Proceed?")) return;
+
+    showLoading(true, "🔁 Sending Follow-ups...", "The AI is checking lead status and sending follow-up emails via SMTP...");
+
+    try {
+        const res = await fetch("/api/trigger-followups", { method: "POST" });
+        const data = await res.json();
+
+        showLoading(false);
+        if (data.status === "ok") {
+            showToast(data.message, data.count > 0 ? "success" : "info");
+            refreshLeads();
+        } else {
+            showToast(data.message || "Failed to trigger follow-ups", "error");
+        }
+    } catch (err) {
+        showLoading(false);
+        showToast("Failed to trigger follow-ups", "error");
+        console.error(err);
+    }
+}
+
+async function pushToCRM() {
+    const selected = getSelectedLeads();
+    if (selected.length === 0) {
+        showToast("Please select at least one lead to push to CRM", "error");
+        return;
+    }
+
+    showLoading(true, "🔗 Syncing to CRM...", `Pushing ${selected.length} leads to HubSpot...`);
+
+    try {
+        const res = await fetch("/api/push-to-crm", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ leads: selected, crm: "HubSpot" })
+        });
+        const data = await res.json();
+
+        showLoading(false);
+        if (data.status === "ok") {
+            showToast(data.message, "success");
+            clearSelection();
+            refreshLeads();
+        } else {
+            showToast(data.message || "Failed to push to CRM", "error");
+        }
+    } catch (err) {
+        showLoading(false);
+        showToast("Failed to push to CRM", "error");
+        console.error(err);
+    }
+}
+
 function exportCSV() {
     window.location.href = "/api/export-csv";
     showToast("Exporting leads as CSV...", "info");
@@ -234,6 +289,9 @@ function renderTable() {
             <td>${escapeHtml(lead.Company || "—")}</td>
             <td>${escapeHtml(lead.Title || "—")}</td>
             <td>${escapeHtml(lead.Country || "—")}</td>
+            <td>${getScoreBadge(lead.Score)}</td>
+            <td><span class="status-badge status-${(lead.Status || "new").toLowerCase()}">${escapeHtml(lead.Status || "New")}</span></td>
+            <td><span class="engagement-text">👁️ ${lead.Opens || 0} &nbsp; 🖱️ ${lead.Clicks || 0}</span></td>
             <td><span class="source-badge ${sourceClass}">${escapeHtml(lead.Source || "—")}</span></td>
             <td>${escapeHtml(lead["Added Date"] || "—")}</td>
             <td>
@@ -241,6 +299,16 @@ function renderTable() {
             </td>
         </tr>`;
     }).join("");
+}
+
+function getScoreBadge(score) {
+    if (!score && score !== 0) return "—";
+    const s = parseInt(score);
+    if (isNaN(s)) return escapeHtml(score);
+    let cls = "score-low";
+    if (s >= 80) cls = "score-high";
+    else if (s >= 50) cls = "score-med";
+    return `<span class="score-badge ${cls}">${s}</span>`;
 }
 
 function getSourceClass(source) {

@@ -11,7 +11,10 @@ from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
 
 EXCEL_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "leads_data.xlsx")
 
-COLUMNS = ["ID", "Name", "Email", "Phone", "Company", "Title", "Country", "Source", "Added Date", "Notes"]
+COLUMNS = [
+    "ID", "Name", "Email", "Phone", "Company", "Title", "Country", 
+    "Source", "Added Date", "Notes", "Score", "Status", "Opens", "Clicks", "Follow_Up_Date"
+]
 
 HEADER_FONT = Font(name="Calibri", bold=True, size=12, color="FFFFFF")
 HEADER_FILL = PatternFill(start_color="2D3436", end_color="2D3436", fill_type="solid")
@@ -37,7 +40,7 @@ def _ensure_file():
             cell.alignment = HEADER_ALIGNMENT
             cell.border = THIN_BORDER
         # Set column widths
-        widths = [36, 25, 30, 18, 30, 25, 18, 15, 20, 35]
+        widths = [36, 25, 30, 18, 30, 25, 18, 15, 20, 35, 10, 15, 10, 10, 20]
         for i, w in enumerate(widths, 1):
             ws.column_dimensions[chr(64 + i)].width = w
         wb.save(EXCEL_FILE)
@@ -85,6 +88,11 @@ def add_lead(data: dict) -> dict:
         data.get("Source", "Manual"),
         now,
         data.get("Notes", ""),
+        data.get("Score", ""),
+        data.get("Status", "New"),
+        data.get("Opens", 0),
+        data.get("Clicks", 0),
+        data.get("Follow_Up_Date", ""),
     ]
 
     ws.append(row_data)
@@ -115,6 +123,11 @@ def add_leads_bulk(rows: list) -> int:
             data.get("Source", data.get("Source", "CSV Import")),
             now,
             data.get("Notes", ""),
+            data.get("Score", ""),
+            data.get("Status", "New"),
+            data.get("Opens", 0),
+            data.get("Clicks", 0),
+            data.get("Follow_Up_Date", ""),
         ]
         ws.append(row_data)
         count += 1
@@ -132,6 +145,24 @@ def delete_lead(lead_id: str) -> bool:
     for row_idx, row in enumerate(ws.iter_rows(min_row=2, values_only=False), start=2):
         if row[0].value == lead_id:
             ws.delete_rows(row_idx)
+            wb.save(EXCEL_FILE)
+            wb.close()
+            return True
+
+    wb.close()
+    return False
+
+
+def update_lead(lead_id: str, updates: dict) -> bool:
+    """Update specific fields of a lead by ID. Returns True if found and updated."""
+    wb = _load_workbook()
+    ws = wb.active
+
+    for row in ws.iter_rows(min_row=2, values_only=False):
+        if row[0].value == lead_id:
+            for i, col in enumerate(COLUMNS):
+                if col in updates:
+                    row[i].value = updates[col]
             wb.save(EXCEL_FILE)
             wb.close()
             return True

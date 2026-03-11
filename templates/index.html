@@ -87,7 +87,15 @@
                 <div class="card-header">
                     <h2>⚡ Quick Actions</h2>
                 </div>
-                <div class="actions-grid">
+                <div class="actions-grid" style="grid-template-columns: 1fr 1fr 1fr;">
+                    <button class="btn btn-primary btn-glow" onclick="triggerFollowUps()">
+                        <span class="btn-icon">🔁</span>
+                        Auto Follow-ups
+                    </button>
+                    <button class="btn btn-secondary" onclick="pushToCRM()">
+                        <span class="btn-icon">🔗</span>
+                        Push to CRM
+                    </button>
                     <button class="btn btn-secondary" onclick="openAddLeadModal()">
                         <span class="btn-icon">➕</span>
                         Add Lead
@@ -158,6 +166,9 @@
                             <th onclick="sortTable('Company')">Company <span class="sort-icon">↕</span></th>
                             <th onclick="sortTable('Title')">Title <span class="sort-icon">↕</span></th>
                             <th onclick="sortTable('Country')">Country <span class="sort-icon">↕</span></th>
+                            <th onclick="sortTable('Score')">Score <span class="sort-icon">↕</span></th>
+                            <th onclick="sortTable('Status')">Status <span class="sort-icon">↕</span></th>
+                            <th onclick="sortTable('Opens')">Engagement <span class="sort-icon">↕</span></th>
                             <th onclick="sortTable('Source')">Source <span class="sort-icon">↕</span></th>
                             <th onclick="sortTable('Added Date')">Added <span class="sort-icon">↕</span></th>
                             <th>Actions</th>
